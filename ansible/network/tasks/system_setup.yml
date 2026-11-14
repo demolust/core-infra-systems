@@ -37,6 +37,7 @@
       - strace
       - ltrace
       - systemd-resolved
+      - traceroute
       - vim
       - tmux
       - git
