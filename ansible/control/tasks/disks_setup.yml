@@ -1,0 +1,75 @@
+---
+- name: Verify that the SATA data disks exists (via by-path)
+  ansible.builtin.shell: "ls -d /dev/disk/by-path/{{ item.value.path }}"
+  changed_when: false
+  loop_control:
+    label: "Device checks: /dev/disk/by-path/{{ item.value.path }}"
+
+- name: Check partition layout
+  community.general.parted:
+    device: "/dev/disk/by-path/{{ item.value.path }}"
+    unit: "%"
+    state: info
+  register: parted_info
+  loop_control:
+    label: "Layout checks: /dev/disk/by-path/{{ item.value.path }}"
+
+- name: Compute partition check facts for this disk
+  vars:
+    parts: "{{ parted_info.partitions | default([]) }}"
+    p1: "{{ parts | selectattr('num', 'equalto', 1) | first | default({}) }}"
+  ansible.builtin.set_fact:
+    has_one_part: "{{ parts | length == 1 }}"
+    size_ok: "{{ (p1.size | default(0) | float) >= 99.0 and (p1.size | default(0) | float) <= 100.0 }}"
+    fstype_ok: "{{ (p1.fstype | default('')) == item.value.fstype }}"
+    name_ok: "{{ (p1.name | default('')) == item.key }}"
+
+- name: Set overall desired-state and remediation facts
+  ansible.builtin.set_fact:
+    part_matches_desired: "{{ has_one_part and size_ok and fstype_ok and name_ok }}"
+    needs_recreate: "{{ not (has_one_part and size_ok and fstype_ok and name_ok) }}"
+
+- name: Recreate partition when desired state is not met
+  when: needs_recreate
+  block:
+    - name: Remove existing partitions
+      community.general.parted:
+        device: "/dev/disk/by-path/{{ item.value.path }}"
+        number: "{{ part_item.num }}"
+        state: absent
+      loop: "{{ parted_info.partitions | default([]) }}"
+      loop_control:
+        loop_var: part_item
+        label: "part {{ part_item.num }}"
+
+    - name: Create single 100% GPT partition
+      community.general.parted:
+        device: "/dev/disk/by-path/{{ item.value.path }}"
+        label: gpt
+        name: "{{ item.key }}"
+        fs_type: "{{ item.value.fstype }}"
+        number: 1
+        part_start: "0%"
+        part_end: "100%"
+        unit: "%"
+        state: present
+
+    - name: Format partition
+      community.general.filesystem:
+        fstype: "{{ item.value.fstype }}"
+        dev: "/dev/disk/by-path/{{ item.value.path }}-part1"
+        force: true
+
+- name: Get UUID of the partition
+  ansible.builtin.command: "blkid -s UUID -o value /dev/disk/by-path/{{ item.value.path }}-part1"
+  register: disk_uuid
+  changed_when: false
+
+- name: Mount the volume persistently to {{ item.value.mountpoint }} and update /etc/fstab
+  ansible.posix.mount:
+    path: "{{ item.value.mountpoint }}"
+    src: "UUID={{ disk_uuid.stdout }}"
+    fstype: "{{ item.value.fstype }}"
+    opts: defaults,_netdev,nofail
+    state: mounted
+    passno: '2'

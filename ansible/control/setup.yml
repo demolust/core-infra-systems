@@ -5,6 +5,12 @@
   gather_facts: true
 
   tasks:
+    - name: Setup disks
+      ansible.builtin.include_tasks: tasks/disks_setup.yml
+      loop: "{{ internal_disks | dict2items }}"
+      loop_control:
+        label: "{{ item.value.path }}"
+
     - name: Configure system
       ansible.builtin.import_tasks: tasks/system_setup.yml
 
