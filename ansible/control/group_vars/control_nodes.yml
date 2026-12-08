@@ -6,6 +6,22 @@ admin_username: "{{ lookup('env', 'TARGET_HOST_ADMIN') | default('admin', true) 
 admin_home_dir: "/home/{{ admin_username }}"
 timezone: "{{ lookup('env', 'TARGET_HOST_TZ') | default('America/Mexico_City', true) }}"
 
+# Internal disks in the host matched by name via `/dev/disk/by-path/`
+# whole disks only (no parts), fstype and mountpoint
+internal_disks:
+  nfs:
+    path: "pci-0000:00:17.0-ata-1"
+    fstype: "ext4"
+    mountpoint: "/pve_nfs"
+  data:
+    path: "pci-0000:02:00.0-ata-1"
+    fstype: "ext4"
+    mountpoint: "/data"
+  backup:
+    path: "pci-0000:02:00.0-ata-2"
+    fstype: "xfs"
+    mountpoint: "/bkp"
+
 # PXE Ports
 pxe_services:
   - { port: '66', proto: 'udp' }
