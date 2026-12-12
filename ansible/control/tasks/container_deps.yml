@@ -52,18 +52,18 @@
     - "www/configs/proxmox"
     - "www/configs/ipxe"
 
-- name: "Ensure public_content_rw_t context is defined for {{ data_basedir }} and its contents"
+- name: "Ensure public_content_rw_t context is defined for {{ data_mountpoint }} and its contents"
   community.general.sefcontext:
     target: "{{ item }}"
     setype: public_content_rw_t
     state: present
   loop:
-    - "{{ data_basedir }}"
-    - "{{ data_basedir }}(/.*)?"
+    - "{{ data_mountpoint }}"
+    - "{{ data_mountpoint }}(/.*)?"
   register: selinux_context_changed
 
 - name: Apply new SELinux context to files on disk
-  ansible.builtin.command: "restorecon -Rv {{ data_basedir }}"
+  ansible.builtin.command: "restorecon -Rv {{ data_mountpoint }}"
   when: selinux_context_changed.changed
   changed_when: true
 

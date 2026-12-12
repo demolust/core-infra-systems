@@ -1,0 +1,74 @@
+---
+- name: Set all necessary network defintions
+  ansible.builtin.set_fact:
+    ip_base_num: "172.16"
+    current_vlan_num: "10"
+    destination_vlan: "20"
+    vlan_prefix_len: "24"
+    current_ip: "{{ ansible_facts['default_ipv4']['address'] }}"
+    ip_base: "{{ ansible_facts['default_ipv4']['address'].split('.')[0:2] | join('.') }}"
+    current_vlan: "{{ ansible_facts['default_ipv4']['address'].split('.')[2] }}"
+    host_last_octet: "{{ ansible_facts['default_ipv4']['address'].split('.')[3] }}"
+    parent_iface: "{{ ansible_facts['default_ipv4']['interface'] }}"
+
+- name: Construct new IP & CIDR of destination VLAN
+  ansible.builtin.set_fact:
+    dest_vlan_ip: "{{ ip_base }}.{{ destination_vlan }}.{{ host_last_octet }}"
+    dest_vlan_network_cidr: "{{ ip_base }}.{{ destination_vlan }}.0/{{ vlan_prefix_len }}"
+    dest_vlan_iface: "{{ parent_iface }}.{{ destination_vlan }}"
+
+- name: Set ownership and permissions on {{ nfs_mountpoint }}
+  ansible.builtin.file:
+    path: "{{ nfs_mountpoint }}"
+    state: directory
+    owner: root
+    group: root
+    mode: '0755'
+
+- name: "Ensure public_content_rw_t context is defined for {{ nfs_mountpoint }} and its contents"
+  community.general.sefcontext:
+    target: "{{ item }}"
+    setype: public_content_rw_t
+    state: present
+  loop:
+    - "{{ nfs_mountpoint }}"
+    - "{{ nfs_mountpoint }}(/.*)?"
+  register: selinux_context_changed
+
+- name: Apply new SELinux context to files on disk
+  ansible.builtin.command: "restorecon -Rv {{ nfs_mountpoint }}"
+  when: selinux_context_changed.changed
+  changed_when: true
+
+- name: Create destination VLAN interface with static IP
+  community.general.nmcli:
+    conn_name: "{{ dest_vlan_iface }}"
+    ifname: "{{ dest_vlan_iface }}"
+    type: vlan
+    vlandev: "{{ parent_iface }}"
+    vlanid: "{{ destination_vlan }}"
+    ip4: "{{ dest_vlan_ip }}/{{ vlan_prefix_len }}"
+    autoconnect: true
+    state: present
+
+- name: Install nfs packages (Fedora/RedHat)
+  ansible.builtin.dnf:
+    name:
+      - nfs-utils
+    state: present
+    update_cache: true
+  when: ansible_facts['os_family'] == "RedHat"
+
+- name: Generate nfs configuration from template
+  ansible.builtin.template:
+    src: pve.exports.j2
+    dest: "/etc/exports.d/pve.exports"
+    mode: '0644'
+  notify: Re-export NFS shares
+
+- name: Start and enable nfs service
+  ansible.builtin.systemd:
+    name: nfs-server
+    state: started
+    enabled: true
+  when: ansible_facts['os_family'] == "RedHat"

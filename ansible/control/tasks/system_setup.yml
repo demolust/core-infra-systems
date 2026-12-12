@@ -213,7 +213,7 @@
   ansible.builtin.git:
     repo: https://github.com/tmux/tmux
     dest: /tmp/tmux
-    version: 3.6a
+    version: 3.8a
     depth: 1
     update: false
 
@@ -343,6 +343,14 @@
     name: firewalld
     state: started
     enabled: true
+  when: ansible_facts['os_family'] == "RedHat"
+
+- name: Allow nfs service via firewalld
+  ansible.posix.firewalld:
+    service: nfs
+    permanent: true
+    state: enabled
+    immediate: true
   when: ansible_facts['os_family'] == "RedHat"
 
 - name: Allow Samba service via firewalld

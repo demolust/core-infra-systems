@@ -65,6 +65,11 @@
   register: disk_uuid
   changed_when: false
 
+- name: Ensure the mount point {{ item.value.mountpoint }} exists
+  ansible.builtin.file:
+    path: "{{ item.value.mountpoint }}"
+    state: directory
+
 - name: Mount the volume persistently to {{ item.value.mountpoint }} and update /etc/fstab
   ansible.posix.mount:
     path: "{{ item.value.mountpoint }}"

@@ -29,6 +29,9 @@
     - name: Configure Samba
       ansible.builtin.import_tasks: tasks/samba_setup.yml
 
+    - name: Configure nfs
+      ansible.builtin.import_tasks: tasks/nfs_setup.yml
+
     - name: Deploy and configure root Quadlet services
       ansible.builtin.include_tasks: tasks/container_apps_setup.yml
       loop: "{{ quadlet_services }}"
