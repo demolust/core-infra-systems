@@ -4,11 +4,21 @@ base_dir: "/data"
 dnsmasq_config_dir: "{{ base_dir }}/configs/dnsmasq"
 dnsmasq_state_dir: "{{ base_dir }}/state/dnsmasq"
 
-router_vlans:
-  - { name: 'vlan10', id: 10, ipv4: '172.16.10.1', network: '172.16.10.0/24' }
-  - { name: 'vlan20', id: 20, ipv4: '172.16.20.1', network: '172.16.20.0/24' }
-  - { name: 'vlan30', id: 30, ipv4: '172.16.30.1', network: '172.16.30.0/24' }
-  - { name: 'vlan40', id: 40, ipv4: '172.16.40.1', network: '172.16.40.0/24' }
+ip_base: "172.16"
+vlan_prefix_len: "24"
+router_vlan_ids: [10, 20, 30, 40]
+router_vlans: >-
+  {%- set vlans = namespace(items=[]) -%}
+  {%- for vlan_id in router_vlan_ids -%}
+    {%- set subnet = '%s.%d' | format(ip_base, vlan_id) -%}
+    {%- set vlans.items = vlans.items + [{
+      'id': vlan_id,
+      'name': 'vlan%d' | format(vlan_id),
+      'ipv4': '%s.1' | format(subnet),
+      'network': '%s.0/%s' | format(subnet, vlan_prefix_len)
+    }] -%}
+  {%- endfor -%}
+  {{ vlans.items }}
 
 net_services:
   # port: '22', proto: 'tcp'

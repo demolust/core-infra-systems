@@ -199,6 +199,7 @@
     dest: /tmp/neovim
     version: stable
     depth: 1
+    update: false
 
 - name: Build Neovim from source
   ansible.builtin.shell: |
@@ -214,6 +215,7 @@
     dest: /tmp/tmux
     version: 3.6a
     depth: 1
+    update: false
 
 - name: Build tmux from source
   ansible.builtin.shell: |
