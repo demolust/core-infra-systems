@@ -10,7 +10,7 @@ lvmthin: local-lvm
 
 # Sata device (local access) ata-1 port
 dir: {{ pe_storage_name }}
-  path {{ data_path }}
+  path {{ internal_disks.data.mountpoint }}
   content images,iso,vztmpl,snippets
   is_mountpoint 1
   shared 0

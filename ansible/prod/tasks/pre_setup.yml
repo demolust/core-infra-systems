@@ -1,0 +1,5 @@
+---
+- name: Ensure parted is installed
+  ansible.builtin.apt:
+    name: parted
+    state: present

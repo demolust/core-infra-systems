@@ -1,8 +1,11 @@
 ---
 # Storage configs
-data_path: "/data"
-data_fs_type: "ext4"
-disk_pattern: "pci-*-ata-1"
+# Internal disks in the host matched by name via `/dev/disk/by-path/`
+internal_disks:
+  data:
+    path: "pci-0000:00:17.0-ata-1"
+    fstype: "ext4"
+    mountpoint: "/data"
 pe_storage_name: "sata-local"
 # Network configs
 inter_prod_vlan: "110"
