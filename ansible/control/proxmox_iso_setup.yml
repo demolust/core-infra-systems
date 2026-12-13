@@ -25,11 +25,11 @@
         pxe_server_ip: "{{ ip_info.stdout.split('/')[0] }}"
 
     - name: Download standard ISO for each architecture
-      ansible.builtin.include_tasks: tasks/proxmox_download_isos.yml
+      ansible.builtin.include_tasks: tasks/proxmox/download_isos.yml
 
     - name: Prepare ISO and PXE files for each architecture
       ansible.builtin.include_tasks:
-        file: tasks/proxmox_prepare_isos.yml
+        file: tasks/proxmox/prepare_isos.yml
         apply:
           become: true
       loop: "{{ proxmox_latest | dict2items }}"
