@@ -32,6 +32,39 @@
 - name: Recreate partition when desired state is not met
   when: needs_recreate
   block:
+    - name: Check if a device is mounted at {{ item.value.mountpoint }}
+      ansible.builtin.command: "findmnt --noheadings --output SOURCE --mountpoint {{ item.value.mountpoint }}"
+      changed_when: false
+      register: disk_mount
+      failed_when: disk_mount.rc not in [0, 1]
+
+    - name: Get device partition corresponding to {{ item.value.path }}-part1 (via by-path & symlinks)
+      ansible.builtin.command: "readlink -e /dev/disk/by-path/{{ item.value.path }}-part1"
+      changed_when: false
+      failed_when: false
+      register: disk_partition
+      when: disk_mount.rc == 0
+
+    - name: Verify the mounted device matches the {{ item.value.path }}-part1 symlink
+      ansible.builtin.assert:
+        that:
+          - disk_partition.rc == 0
+          - disk_partition.stdout | trim == disk_mount.stdout | trim
+        fail_msg: "Cannot verify {{ item.value.mountpoint }} against {{ item.value.path }}-part1"
+        quiet: true
+      when: disk_mount.rc == 0
+
+    - name: Unmount {{ item.value.mountpoint }} before recreating the partition
+      ansible.posix.mount:
+        path: "{{ item.value.mountpoint }}"
+        state: unmounted
+      when: disk_mount.rc == 0
+
+    - name: Remove the old fstab entry for {{ item.value.mountpoint }}
+      ansible.posix.mount:
+        path: "{{ item.value.mountpoint }}"
+        state: absent_from_fstab
+
     - name: Remove existing partitions
       community.general.parted:
         device: "/dev/disk/by-path/{{ item.value.path }}"
